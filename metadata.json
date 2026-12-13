@@ -1,0 +1,6 @@
+{
+  "name": "玛酷机器人10周年·圣诞体感互动站",
+  "description": "玛酷机器人编程中心10周年庆圣诞主题大厅电视摄像头体感互动游戏系统，包含分龄体感打地鼠、十周年吉祥物拼图华容道、极客光刃代码风暴与实时荣耀排行榜。",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
