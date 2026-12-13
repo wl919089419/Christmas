@@ -1,4 +1,5 @@
-import { Home, Pause, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Home, Maximize2, Pause, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { useFullscreen } from '../utils/useFullscreen';
 
 export interface GameHudProps {
   gameTitle: string;
@@ -41,6 +42,8 @@ export function GameHud({
   onRestart,
   onHome,
 }: GameHudProps) {
+  const { isFullscreen, isSupported, enterFullscreen } = useFullscreen();
+
   return (
     <div className="fixed inset-x-0 top-0 z-30 pointer-events-none px-4 sm:px-6 pt-3 sm:pt-4 flex items-start justify-between gap-4">
       {/* Left Perimeter Cluster: Title + Live Score & Primary State */}
@@ -158,6 +161,24 @@ export function GameHud({
 
       {/* Right Perimeter Utility Cluster (Camera-Dwell Enabled + Clickable) */}
       <div className="pointer-events-auto flex items-center gap-2">
+        {isSupported && !isFullscreen && (
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="hud-fullscreen-btn"
+            data-dwell-id="hud-fullscreen"
+            data-dwell-ms="950"
+            aria-label="全屏显示"
+            title="进入全屏"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              enterFullscreen();
+            }}
+            className="w-11 h-11 rounded-xl bg-[#0A162D]/90 border border-slate-600/80 hover:border-sky-400 text-sky-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+          >
+            <Maximize2 className="w-5 h-5" />
+          </button>
+        )}
 
         <button
           type="button"

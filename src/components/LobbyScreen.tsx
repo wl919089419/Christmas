@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   Camera,
   Hand,
+  Maximize2,
   Play,
   SlidersHorizontal,
   Sparkles,
@@ -19,6 +20,7 @@ import {
   type VisionSensitivity,
 } from '../game/types';
 import { getBestScoreForGame } from '../utils/leaderboard';
+import { useFullscreen } from '../utils/useFullscreen';
 import { visionTracker } from '../vision/cameraTracker';
 import { LobbyMotionCanvas } from './LobbyMotionCanvas';
 
@@ -263,6 +265,7 @@ export function LobbyScreen({
   onToggleMute,
 }: LobbyScreenProps) {
   const topThree = leaderboard.slice(0, 3);
+  const { isFullscreen, isSupported, enterFullscreen } = useFullscreen();
 
   return (
     <div className="relative w-full h-full overflow-hidden">
@@ -377,6 +380,22 @@ export function LobbyScreen({
                 <Volume2 className="w-4 h-4" />
               )}
             </button>
+
+            {isSupported && !isFullscreen && (
+              <button
+                type="button"
+                data-testid="fullscreen-btn"
+                data-dwell-id="lobby-fullscreen"
+                data-dwell-ms="850"
+                aria-label="全屏显示"
+                title="进入全屏模式"
+                onClick={enterFullscreen}
+                className="h-10 px-3 rounded-xl bg-[#061024]/92 hover:bg-[#0D1E3D] border border-sky-400/55 text-sky-100 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Maximize2 className="w-4 h-4 text-sky-300" />
+                全屏
+              </button>
+            )}
           </div>
         </header>
 
