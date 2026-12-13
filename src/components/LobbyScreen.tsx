@@ -438,7 +438,7 @@ export function LobbyScreen({
 
                   <div className="relative z-10 flex items-center justify-between gap-2 pt-2 border-t border-white/10">
                     <span className="font-mono-num text-xs text-amber-300 font-bold whitespace-nowrap">
-                      榜首 {bestScore.toLocaleString()} 分
+                      {bestScore > 0 ? `榜首 ${bestScore.toLocaleString()} 分` : '暂无纪录 · 等你首登'}
                     </span>
 
                     <span
@@ -460,23 +460,29 @@ export function LobbyScreen({
               <span className="text-xs font-extrabold text-amber-300 whitespace-nowrap shrink-0">
                 实时总榜前三
               </span>
-              {topThree.map((entry, idx) => (
-                <div
-                  key={entry.id}
-                  className="flex items-center gap-1.5 text-xs text-slate-200 whitespace-nowrap shrink-0"
-                >
-                  <span className="font-mono-num font-black text-amber-300">#{idx + 1}</span>
-                  <span className="font-bold text-white">{entry.playerName}</span>
-                  <span className="font-mono-num text-sky-300 font-bold">
-                    {entry.score.toLocaleString()}
-                  </span>
-                  {idx < topThree.length - 1 && (
-                    <span aria-hidden="true" className="text-slate-600 ml-1">
-                      /
+              {topThree.length === 0 ? (
+                <span className="text-xs text-slate-300 whitespace-nowrap">
+                  暂无上榜记录 · 挥手开玩抢占榜首！
+                </span>
+              ) : (
+                topThree.map((entry, idx) => (
+                  <div
+                    key={entry.id}
+                    className="flex items-center gap-1.5 text-xs text-slate-200 whitespace-nowrap shrink-0"
+                  >
+                    <span className="font-mono-num font-black text-amber-300">#{idx + 1}</span>
+                    <span className="font-bold text-white">{entry.playerName}</span>
+                    <span className="font-mono-num text-sky-300 font-bold">
+                      {entry.score.toLocaleString()}
                     </span>
-                  )}
-                </div>
-              ))}
+                    {idx < topThree.length - 1 && (
+                      <span aria-hidden="true" className="text-slate-600 ml-1">
+                        /
+                      </span>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
 
             <p className="text-xs text-slate-300/90 whitespace-nowrap shrink-0">

@@ -68,7 +68,13 @@ export function InGameLeaderboard({
             本局实时
           </span>
           <span className="font-mono-num text-xs font-extrabold text-amber-300">
-            {liveRank === 1 && roundedScore > 0 ? '暂列榜首!' : `暂列第 ${liveRank} 名`}
+            {roundedScore > 0
+              ? liveRank === 1
+                ? '暂列榜首!'
+                : `暂列第 ${liveRank} 名`
+              : gameEntries.length === 0
+              ? '虚位以待'
+              : `暂列第 ${liveRank} 名`}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
@@ -76,48 +82,64 @@ export function InGameLeaderboard({
             {roundedScore.toLocaleString()}
           </span>
           <span className="text-[11px] text-slate-300 truncate">
-            {nextToBeat ? `距第${liveRank - 1}名差 ${gapToNext}` : '已领跑全场'}
+            {nextToBeat
+              ? `距第${liveRank - 1}名差 ${gapToNext}`
+              : gameEntries.length === 0
+              ? roundedScore > 0
+                ? '即将创造首个纪录'
+                : '冲刺首个纪录'
+              : '已领跑全场'}
           </span>
         </div>
       </div>
 
-      {/* Ranked Entries */}
-      <ol className="flex flex-col gap-1.5 flex-1 overflow-y-auto pr-0.5">
-        {topEntries.map((entry, idx) => {
-          const isTop3 = idx < 3;
-          return (
-            <li
-              key={entry.id}
-              className={`px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 border transition-colors ${
-                idx === 0
-                  ? 'bg-amber-400/12 border-amber-400/40'
-                  : 'bg-[#0B1B38]/85 border-slate-700/60'
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`w-5 h-5 rounded-md font-mono-num text-[11px] font-black flex items-center justify-center shrink-0 ${
-                    isTop3 ? MEDAL_STYLES[idx] : 'bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  {idx === 0 ? <Crown className="w-3 h-3" /> : idx + 1}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">{entry.playerName}</div>
-                  <div className="text-[10px] text-slate-400 truncate">{entry.detailText}</div>
-                </div>
-              </div>
-              <span
-                className={`font-mono-num text-xs font-extrabold shrink-0 ${
-                  idx === 0 ? 'text-amber-300' : 'text-sky-300'
+      {/* Ranked Entries or Clean Empty State */}
+      {topEntries.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-center px-3 py-6 rounded-xl border border-dashed border-sky-400/25 bg-[#0B1B38]/45 gap-2">
+          <Trophy className="w-7 h-7 text-amber-300/65" />
+          <div className="text-xs font-bold text-slate-200">暂无上榜记录</div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            完成本局挑战，立即登上本项榜首！
+          </p>
+        </div>
+      ) : (
+        <ol className="flex flex-col gap-1.5 flex-1 overflow-y-auto pr-0.5">
+          {topEntries.map((entry, idx) => {
+            const isTop3 = idx < 3;
+            return (
+              <li
+                key={entry.id}
+                className={`px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 border transition-colors ${
+                  idx === 0
+                    ? 'bg-amber-400/12 border-amber-400/40'
+                    : 'bg-[#0B1B38]/85 border-slate-700/60'
                 }`}
               >
-                {entry.score.toLocaleString()}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-5 h-5 rounded-md font-mono-num text-[11px] font-black flex items-center justify-center shrink-0 ${
+                      isTop3 ? MEDAL_STYLES[idx] : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {idx === 0 ? <Crown className="w-3 h-3" /> : idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">{entry.playerName}</div>
+                    <div className="text-[10px] text-slate-400 truncate">{entry.detailText}</div>
+                  </div>
+                </div>
+                <span
+                  className={`font-mono-num text-xs font-extrabold shrink-0 ${
+                    idx === 0 ? 'text-amber-300' : 'text-sky-300'
+                  }`}
+                >
+                  {entry.score.toLocaleString()}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </aside>
   );
 }

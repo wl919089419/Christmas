@@ -8,7 +8,7 @@ interface LeaderboardModalProps {
   initialFilter?: GameId | 'all';
   highlightEntryId?: string | null;
   onClose: () => void;
-  onResetDemo: () => void;
+  onClearLeaderboard: () => void;
 }
 
 const FILTER_TABS: Array<{ id: GameId | 'all'; label: string }> = [
@@ -25,7 +25,7 @@ export function LeaderboardModal({
   initialFilter = 'all',
   highlightEntryId = null,
   onClose,
-  onResetDemo,
+  onClearLeaderboard,
 }: LeaderboardModalProps) {
   const [filter, setFilter] = useState<GameId | 'all'>(initialFilter);
   const [pageIdx, setPageIdx] = useState(0);
@@ -104,52 +104,63 @@ export function LeaderboardModal({
             })}
           </div>
 
-          <div className="flex items-center gap-2">
-            {confirmReset ? (
-              <>
+          {entries.length > 0 && (
+            <div className="flex items-center gap-2">
+              {confirmReset ? (
+                <>
+                  <button
+                    type="button"
+                    data-dwell-id="lb-reset-confirm"
+                    data-dwell-ms="950"
+                    onClick={() => {
+                      onClearLeaderboard();
+                      setConfirmReset(false);
+                      setPageIdx(0);
+                    }}
+                    className="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    确认清空全部记录
+                  </button>
+                  <button
+                    type="button"
+                    data-dwell-id="lb-reset-cancel"
+                    data-dwell-ms="800"
+                    onClick={() => setConfirmReset(false)}
+                    className="h-9 px-3 rounded-xl bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+                  >
+                    取消
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  data-dwell-id="lb-reset-confirm"
-                  data-dwell-ms="950"
-                  onClick={() => {
-                    onResetDemo();
-                    setConfirmReset(false);
-                    setPageIdx(0);
-                  }}
-                  className="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                  data-dwell-id="lb-reset-open"
+                  data-dwell-ms="1100"
+                  onClick={() => setConfirmReset(true)}
+                  className="h-9 px-3 rounded-xl bg-[#071126] border border-slate-700 hover:border-slate-500 text-slate-400 hover:text-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                 >
-                  确认重置榜单
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  清空排行榜
                 </button>
-                <button
-                  type="button"
-                  data-dwell-id="lb-reset-cancel"
-                  data-dwell-ms="800"
-                  onClick={() => setConfirmReset(false)}
-                  className="h-9 px-3 rounded-xl bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
-                >
-                  取消
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                data-dwell-id="lb-reset-open"
-                data-dwell-ms="1100"
-                onClick={() => setConfirmReset(true)}
-                className="h-9 px-3 rounded-xl bg-[#071126] border border-slate-700 hover:border-slate-500 text-slate-400 hover:text-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                教师重置示范榜
-              </button>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Podium + Paginated Ranked List (Zero Mouse Wheel Needed!) */}
         <div className="px-6 py-4 overflow-y-auto flex-1 space-y-4">
           {filtered.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
-              当前项目暂无记录，快去挑战拿下第一名！
+            <div
+              data-testid="leaderboard-empty-state"
+              className="py-16 flex flex-col items-center justify-center text-center gap-3"
+            >
+              <div className="w-16 h-16 rounded-2xl bg-sky-500/10 border border-sky-400/30 flex items-center justify-center text-amber-300/80">
+                <Trophy className="w-8 h-8" />
+              </div>
+              <div className="text-lg font-black text-white">当前榜单虚位以待</div>
+              <p className="text-sm text-slate-400">
+                暂无上榜记录，快去挑战体感游戏拿下校区第一名吧！
+              </p>
             </div>
           ) : (
             <>

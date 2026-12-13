@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Outfit';
+  src: url('/fonts/outfit-variable.woff2') format('woff2');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-variable.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --makcoo-bg: #060e1e;
   --makcoo-surface: #0c1830;
@@ -23,13 +39,13 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: 'Noto Sans SC', 'Outfit', system-ui, -apple-system, sans-serif;
+  font-family: 'Outfit', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', 'Noto Sans CJK SC', system-ui, -apple-system, sans-serif;
   background-color: var(--makcoo-bg);
   color: #f1f5f9;
 }
 
 .font-display {
-  font-family: 'Outfit', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Outfit', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
 .font-mono-num {

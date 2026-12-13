@@ -11,9 +11,9 @@ import {
 import { generateRobotCallsigns } from './game/scoring';
 import {
   addLeaderboardEntry,
+  clearLeaderboard,
   getBestScoreForGame,
   loadLeaderboard,
-  resetLeaderboardToDemo,
 } from './utils/leaderboard';
 import { soundEngine } from './utils/sound';
 import { visionTracker } from './vision/cameraTracker';
@@ -266,8 +266,9 @@ export default function App() {
     setShowLeaderboard(true);
   }, []);
 
-  const handleResetDemoLeaderboard = useCallback(() => {
-    setLeaderboard(resetLeaderboardToDemo());
+  const handleClearLeaderboard = useCallback(() => {
+    setLeaderboard(clearLeaderboard());
+    setActiveEntryId(null);
   }, []);
 
   const bestScore = getBestScoreForGame(leaderboard, activeGame);
@@ -371,7 +372,7 @@ export default function App() {
           initialFilter={leaderboardFilter}
           highlightEntryId={activeEntryId}
           onClose={() => setShowLeaderboard(false)}
-          onResetDemo={handleResetDemoLeaderboard}
+          onClearLeaderboard={handleClearLeaderboard}
         />
       )}
 
