@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Home, Play, RefreshCw, RotateCcw, Star, Trophy } from 'lucide-react';
+import { Home, Play, RefreshCw, RotateCcw, Sparkles, Star, Trophy } from 'lucide-react';
 import {
   GAME_CATALOG,
   type GameId,
@@ -77,6 +77,8 @@ interface ResultModalProps {
   bestScore: number;
   selectedCallsign: string;
   selectedColor: string;
+  autoReturnSec?: number | null;
+  autoReturnTotalSec?: number;
   onChangeCallsign: (name: string, color: string) => void;
   onPlayAgain: () => void;
   onOpenLeaderboard: () => void;
@@ -88,6 +90,8 @@ export function ResultModal({
   bestScore,
   selectedCallsign,
   selectedColor,
+  autoReturnSec = null,
+  autoReturnTotalSec = 20,
   onChangeCallsign,
   onPlayAgain,
   onOpenLeaderboard,
@@ -253,6 +257,35 @@ export function ResultModal({
             返回大厅
           </button>
         </div>
+
+        {/* Auto-Return to Screensaver Countdown Strip */}
+        {typeof autoReturnSec === 'number' && autoReturnSec >= 0 && (
+          <div
+            data-testid="result-idle-countdown"
+            className="mt-4 pt-3 border-t border-slate-700/60"
+          >
+            <div className="flex items-center justify-between text-xs text-slate-300/90">
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                无操作将自动返回圣诞树屏保
+              </span>
+              <span className="font-mono-num font-bold text-amber-300">
+                {autoReturnSec} 秒
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-300 to-rose-400 transition-all duration-300"
+                style={{
+                  width: `${Math.max(
+                    0,
+                    Math.min(100, (autoReturnSec / Math.max(1, autoReturnTotalSec)) * 100)
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

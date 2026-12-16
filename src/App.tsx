@@ -28,8 +28,12 @@ import { PauseModal, ResultModal } from './components/GameModals';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { ParticleChristmasTree } from './components/ParticleChristmasTree';
 import { isIdleTimedOut } from './game/treeParticles';
-
-const IDLE_SCREENSAVER_MS = 45_000;
+import {
+  GAMEOVER_IDLE_SCREENSAVER_MS,
+  getIdleRemainingSec,
+  getIdleTimeoutMs,
+} from './game/idlePolicy';
+import { resolveBgmState } from './utils/bgmData';
 
 export default function App() {
   const [phase, setPhase] = useState<GamePhase>('title');
@@ -52,12 +56,35 @@ export default function App() {
   const [pointerDwellSim, setPointerDwellSim] = useState(false);
   const [muted, setMuted] = useState(false);
   const [isScreensaver, setIsScreensaver] = useState(false);
+  const [idleCountdownSec, setIdleCountdownSec] = useState<number | null>(null);
   const lastInteractionRef = useRef<number>(Date.now());
+  const gameoverTimeoutOverrideRef = useRef<number | null>(null);
 
   // Sync game state machine to document.body.dataset.state
   useEffect(() => {
     document.body.dataset.state = isScreensaver ? 'screensaver' : phase;
   }, [phase, isScreensaver]);
+
+  // Sync scene-adaptive offline festive BGM (Screensaver Music Box / Lobby Jingle / Game Arcade Pulse)
+  useEffect(() => {
+    const { scene, ducked } = resolveBgmState({ phase, isScreensaver });
+    soundEngine.setBgmScene(scene, ducked);
+  }, [phase, isScreensaver]);
+
+  // Unlock browser Web Audio seamlessly on the first user gesture
+  useEffect(() => {
+    const unlockAudio = () => {
+      soundEngine.unlock();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio);
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
 
   // Boot local webcam vision tracker once
   useEffect(() => {
@@ -81,7 +108,23 @@ export default function App() {
   // Global zero-reflow camera gesture dwell controller (paused while Particle Tree screensaver is shown)
   const dwellFeedbackRef = useDwellController(!isScreensaver, pointerDwellSim);
 
-  // Track user/camera inactivity on Lobby -> auto-launch 3D Particle Christmas Tree after 45s
+  // Reset idle clock whenever entering a new screen or modal state
+  useEffect(() => {
+    lastInteractionRef.current = Date.now();
+    const timeoutMs = getIdleTimeoutMs({
+      phase,
+      showLeaderboard,
+      isScreensaver,
+      gameoverTimeoutOverrideMs: gameoverTimeoutOverrideRef.current,
+    });
+    if (phase === 'gameover' && !showLeaderboard && !isScreensaver && timeoutMs !== null) {
+      setIdleCountdownSec(Math.ceil(timeoutMs / 1000));
+    } else {
+      setIdleCountdownSec(null);
+    }
+  }, [phase, showLeaderboard, isScreensaver]);
+
+  // Track user/camera inactivity across Lobby (45s), Settlement (20s), and Modals (30s) -> auto-return to Screensaver
   useEffect(() => {
     const touchActivity = () => {
       lastInteractionRef.current = Date.now();
@@ -91,16 +134,40 @@ export default function App() {
     window.addEventListener('keydown', touchActivity);
 
     const idleTimer = window.setInterval(() => {
-      if (phase !== 'title' || showLeaderboard || isScreensaver) return;
-      const snap = visionTracker.getSnapshot();
-      if (snap.mode === 'camera' && snap.cameraReady && snap.handDetected) {
-        lastInteractionRef.current = Date.now();
+      const timeoutMs = getIdleTimeoutMs({
+        phase,
+        showLeaderboard,
+        isScreensaver,
+        gameoverTimeoutOverrideMs: gameoverTimeoutOverrideRef.current,
+      });
+      if (timeoutMs === null) {
+        setIdleCountdownSec(null);
         return;
       }
-      if (isIdleTimedOut(lastInteractionRef.current, Date.now(), IDLE_SCREENSAVER_MS)) {
+
+      const now = Date.now();
+      const snap = visionTracker.getSnapshot();
+      if (snap.mode === 'camera' && snap.cameraReady && snap.handDetected) {
+        lastInteractionRef.current = now;
+      }
+
+      if (phase === 'gameover' && !showLeaderboard) {
+        setIdleCountdownSec(getIdleRemainingSec(lastInteractionRef.current, now, timeoutMs));
+      } else {
+        setIdleCountdownSec(null);
+      }
+
+      if (isIdleTimedOut(lastInteractionRef.current, now, timeoutMs)) {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        setShowLeaderboard(false);
+        setRunResult(null);
+        setPhase('title');
+        setIdleCountdownSec(null);
         setIsScreensaver(true);
       }
-    }, 1000);
+    }, 500);
 
     return () => {
       window.removeEventListener('pointerdown', touchActivity);
@@ -138,11 +205,37 @@ export default function App() {
     setPhase('playing');
   }, []);
 
-  // Support ?autostart=1 (& optional ?game=whack|klotski|slash) and ?screensaver=1
+  // Support ?autostart=1 (& optional ?game=whack|klotski|slash), ?screensaver=1, and optional ?gameoverIdleMs=
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const idleOverride = Number(params.get('gameoverIdleMs'));
+    if (Number.isFinite(idleOverride) && idleOverride >= 1000) {
+      gameoverTimeoutOverrideRef.current = idleOverride;
+    }
     if (params.get('screensaver') === '1') {
       setIsScreensaver(true);
+      return;
+    }
+    if (params.get('demoResult') === '1') {
+      const qGame = params.get('game');
+      const target: GameId =
+        qGame === 'klotski' || qGame === 'slash' || qGame === 'whack' ? qGame : 'whack';
+      setActiveGame(target);
+      setRunResult({
+        gameId: target,
+        score: 2680,
+        victory: true,
+        stars: 3,
+        primaryMetricLabel: '最高连击',
+        primaryMetricValue: '14 连击',
+        secondaryMetricLabel: '拍打命中率',
+        secondaryMetricValue: '92%',
+        elapsedSeconds: 45,
+        selfieDataUrl: null,
+      });
+      lastInteractionRef.current = Date.now();
+      document.body.dataset.state = 'gameover';
+      setPhase('gameover');
       return;
     }
     if (params.get('autostart') === '1') {
@@ -176,7 +269,6 @@ export default function App() {
   // Global keyboard shortcuts (Enter/Space on Title, P/Esc Pause, M Mute, R Restart)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isScreensaver) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
@@ -185,6 +277,8 @@ export default function App() {
         handleToggleMute();
         return;
       }
+
+      if (isScreensaver) return;
 
       if (showLeaderboard && e.key === 'Escape') {
         setShowLeaderboard(false);
@@ -240,12 +334,14 @@ export default function App() {
     setSelectedCallsign(defaultCallsign.name);
     setSelectedColor(defaultCallsign.color);
     setRunResult(result);
+    lastInteractionRef.current = Date.now();
     document.body.dataset.state = 'gameover';
     setPhase('gameover');
   }, []);
 
   const handleChangeCallsign = useCallback(
     (name: string, color: string) => {
+      lastInteractionRef.current = Date.now();
       setSelectedCallsign(name);
       setSelectedColor(color);
       if (!activeEntryId) return;
@@ -359,6 +455,10 @@ export default function App() {
           bestScore={bestScore}
           selectedCallsign={selectedCallsign}
           selectedColor={selectedColor}
+          autoReturnSec={idleCountdownSec}
+          autoReturnTotalSec={Math.ceil(
+            (gameoverTimeoutOverrideRef.current ?? GAMEOVER_IDLE_SCREENSAVER_MS) / 1000
+          )}
           onChangeCallsign={handleChangeCallsign}
           onPlayAgain={handleRestart}
           onOpenLeaderboard={() => handleOpenLeaderboard(runResult.gameId)}

@@ -80,6 +80,10 @@ class CameraVisionTracker {
   private engineInitPromise: Promise<void> | null = null;
   private lastVideoTime = -1;
 
+  // Dedicated lightweight offscreen canvas for fast AI hand inference even on 1080p/4K webcams
+  private aiCanvas: HTMLCanvasElement | null = null;
+  private aiCtx: CanvasRenderingContext2D | null = null;
+
   // Fallback frame-diff buffers (used only if AI HandLandmarker fails to initialize)
   private procCanvas: HTMLCanvasElement | null = null;
   private procCtx: CanvasRenderingContext2D | null = null;
@@ -135,6 +139,11 @@ class CameraVisionTracker {
   public start(): void {
     if (this.started || typeof window === 'undefined') return;
     this.started = true;
+
+    this.aiCanvas = document.createElement('canvas');
+    this.aiCanvas.width = 512;
+    this.aiCanvas.height = 288;
+    this.aiCtx = this.aiCanvas.getContext('2d');
 
     this.procCanvas = document.createElement('canvas');
     this.procCanvas.width = PROC_W;
@@ -276,8 +285,8 @@ class CameraVisionTracker {
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
               facingMode: 'user',
-              width: { ideal: 640 },
-              height: { ideal: 480 },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
               frameRate: { ideal: 30 },
             },
             audio: false,
@@ -507,7 +516,20 @@ class CameraVisionTracker {
 
     let detectedHands: Landmark3D[][] = [];
     try {
-      const result = this.handLandmarker.detectForVideo(this.video, now);
+      let source: HTMLCanvasElement | HTMLVideoElement = this.video;
+      if (this.aiCanvas && this.aiCtx) {
+        const vw = this.video.videoWidth || 1280;
+        const vh = this.video.videoHeight || 720;
+        const targetW = 512;
+        const targetH = Math.max(180, Math.round((vh / Math.max(1, vw)) * targetW));
+        if (this.aiCanvas.width !== targetW || this.aiCanvas.height !== targetH) {
+          this.aiCanvas.width = targetW;
+          this.aiCanvas.height = targetH;
+        }
+        this.aiCtx.drawImage(this.video, 0, 0, targetW, targetH);
+        source = this.aiCanvas;
+      }
+      const result = this.handLandmarker.detectForVideo(source, now);
       detectedHands = result.landmarks ?? [];
     } catch {
       return;
@@ -775,37 +797,60 @@ class CameraVisionTracker {
    * Draws the live mirrored camera calibration monitor with glowing 21-point AI hand skeletons!
    */
   public drawMotionMonitor(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    const scale = Math.max(1, w / 96);
     ctx.fillStyle = '#071226';
     ctx.fillRect(0, 0, w, h);
 
     if (this.cameraReady && this.video && this.video.readyState >= 2) {
+      const vw = this.video.videoWidth || 1280;
+      const vh = this.video.videoHeight || 720;
+      const videoAspect = vw / Math.max(1, vh);
+      const canvasAspect = w / Math.max(1, h);
+
+      let sx = 0;
+      let sy = 0;
+      let sw = vw;
+      let sh = vh;
+      if (videoAspect > canvasAspect) {
+        sw = vh * canvasAspect;
+        sx = (vw - sw) / 2;
+      } else {
+        sh = vw / canvasAspect;
+        sy = (vh - sh) / 2;
+      }
+
       ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.translate(w, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(this.video, 0, 0, w, h);
+      ctx.drawImage(this.video, sx, sy, sw, sh, 0, 0, w, h);
       ctx.restore();
 
-      // Draw live 21-point hand skeleton overlay so players clearly see ONLY hands are tracked
+      // Draw live 21-point hand skeleton overlay aligned accurately with the cover-cropped frame
       if (this.latestLandmarks.length > 0) {
+        const mapX = (lx: number) => (1 - (lx * vw - sx) / sw) * w;
+        const mapY = (ly: number) => ((ly * vh - sy) / sh) * h;
+
         for (const lms of this.latestLandmarks) {
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 1.6 * scale;
           ctx.beginPath();
           for (const [a, b] of HAND_CONNECTIONS) {
             const pa = lms[a];
             const pb = lms[b];
             if (!pa || !pb) continue;
-            ctx.moveTo((1 - pa.x) * w, pa.y * h);
-            ctx.lineTo((1 - pb.x) * w, pb.y * h);
+            ctx.moveTo(mapX(pa.x), mapY(pa.y));
+            ctx.lineTo(mapX(pb.x), mapY(pb.y));
           }
           ctx.stroke();
 
           ctx.fillStyle = '#FBBF24';
           for (let i = 0; i < lms.length; i++) {
             const p = lms[i];
-            const r = i === 8 || i === 4 || i === 9 ? 2.4 : 1.4;
+            const r = (i === 8 || i === 4 || i === 9 ? 2.4 : 1.4) * scale;
             ctx.beginPath();
-            ctx.arc((1 - p.x) * w, p.y * h, r, 0, Math.PI * 2);
+            ctx.arc(mapX(p.x), mapY(p.y), r, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -813,14 +858,14 @@ class CameraVisionTracker {
     } else {
       // Clean cyber radar grid when simulating without hardware camera
       ctx.strokeStyle = 'rgba(0, 168, 232, 0.28)';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = Math.max(1, 0.9 * scale);
       ctx.beginPath();
       ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.25, 0, Math.PI * 2);
       ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.44, 0, Math.PI * 2);
-      ctx.moveTo(w / 2, 4);
-      ctx.lineTo(w / 2, h - 4);
-      ctx.moveTo(4, h / 2);
-      ctx.lineTo(w - 4, h / 2);
+      ctx.moveTo(w / 2, 4 * scale);
+      ctx.lineTo(w / 2, h - 4 * scale);
+      ctx.moveTo(4 * scale, h / 2);
+      ctx.lineTo(w - 4 * scale, h / 2);
       ctx.stroke();
     }
 
@@ -829,13 +874,13 @@ class CameraVisionTracker {
       const cx = this.cursorX * w;
       const cy = this.cursorY * h;
       ctx.strokeStyle = this.pinching ? '#10B981' : this.handLocked ? '#FBBF24' : '#38BDF8';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8 * scale;
       ctx.beginPath();
-      ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 6.2 * scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 2 * scale, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -843,22 +888,24 @@ class CameraVisionTracker {
   public captureVictorySelfie(): string | null {
     if (!this.cameraReady || !this.video || this.video.readyState < 2) return null;
     try {
-      const size = 144;
+      const size = 320;
       const canvas = document.createElement('canvas');
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
-      const vw = this.video.videoWidth || 640;
-      const vh = this.video.videoHeight || 480;
+      const vw = this.video.videoWidth || 1280;
+      const vh = this.video.videoHeight || 720;
       const side = Math.min(vw, vh);
       const sx = (vw - side) / 2;
       const sy = (vh - side) / 2;
 
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.translate(size, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(this.video, sx, sy, side, side, 0, 0, size, size);
-      return canvas.toDataURL('image/jpeg', 0.74);
+      return canvas.toDataURL('image/jpeg', 0.86);
     } catch {
       return null;
     }

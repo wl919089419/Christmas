@@ -3,11 +3,11 @@ import {
   Camera,
   Hand,
   Maximize2,
+  Music,
   Play,
   SlidersHorizontal,
   Sparkles,
   Trophy,
-  Volume2,
   VolumeX,
 } from 'lucide-react';
 import {
@@ -199,9 +199,9 @@ function CompactCameraBar({
       <div className="px-2.5 py-1.5 rounded-2xl bg-[#061024]/92 border border-sky-400/45 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center gap-2.5 max-w-full">
         <canvas
           ref={previewCanvasRef}
-          width={80}
-          height={52}
-          className="w-[62px] h-[40px] rounded-lg border border-sky-400/50 shrink-0 bg-[#040B18]"
+          width={256}
+          height={144}
+          className="w-[72px] h-[40px] rounded-lg border border-sky-400/50 shrink-0 bg-[#040B18]"
         />
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="text-xs font-extrabold text-white whitespace-nowrap">{statusHeading}</span>
@@ -396,14 +396,25 @@ export function LobbyScreen({
               type="button"
               data-dwell-id="lobby-mute"
               data-dwell-ms="850"
-              aria-label={muted ? '开启音效' : '静音'}
+              aria-label={muted ? '开启背景音乐与音效' : '静音背景音乐与音效'}
+              title={muted ? '开启背景音乐与音效' : '关闭背景音乐与音效'}
               onClick={onToggleMute}
-              className="w-10 h-10 rounded-xl bg-[#061024]/92 hover:bg-[#0D1E3D] border border-slate-500/70 hover:border-sky-400 text-slate-100 flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-colors shrink-0 cursor-pointer"
+              className={`h-10 px-3 rounded-xl border font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                muted
+                  ? 'bg-[#061024]/92 hover:bg-[#0D1E3D] border-rose-400/55 text-rose-300'
+                  : 'bg-[#061024]/92 hover:bg-[#0D1E3D] border-amber-300/50 text-amber-100'
+              }`}
             >
               {muted ? (
-                <VolumeX className="w-4 h-4 text-rose-400" />
+                <>
+                  <VolumeX className="w-4 h-4 text-rose-400" />
+                  已静音
+                </>
               ) : (
-                <Volume2 className="w-4 h-4" />
+                <>
+                  <Music className="w-4 h-4 text-amber-300" />
+                  音乐
+                </>
               )}
             </button>
 

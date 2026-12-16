@@ -185,8 +185,8 @@ export function GameHud({
           tabIndex={-1}
           data-dwell-id="hud-mute"
           data-dwell-ms="950"
-          aria-label={muted ? '取消静音' : '静音'}
-          title="静音 [M]"
+          aria-label={muted ? '开启音乐与音效' : '静音音乐与音效'}
+          title={muted ? '开启音乐与音效 [M]' : '静音音乐与音效 [M]'}
           onClick={(e) => {
             e.currentTarget.blur();
             onToggleMute();
