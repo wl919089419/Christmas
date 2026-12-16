@@ -7,6 +7,16 @@ import {
   projectMorphParticle,
   stepScreensaverWaveWake,
 } from './treeParticles';
+import {
+  buildLookAt,
+  buildPerspective,
+  generateLightSculptureData,
+  mulMat4,
+  PARTICLE_STRIDE,
+  projectPointToUv,
+  SCULPTURE_KIND,
+  SCULPTURE_METRICS,
+} from './lightSculptureData';
 
 test('generateMorphParticles builds a dense 4,200-particle paired 3D cloud for Tree and 10th Cake', () => {
   const a = generateMorphParticles(20261225);
@@ -82,3 +92,57 @@ test('stepScreensaverWaveWake ignores brief passersby and stationary hands, wake
   }
   assert.equal(woke, true);
 });
+
+test('generateLightSculptureData creates dense paired WebGL2 Tree and matching Cake geometry', () => {
+  const geo = generateLightSculptureData(0.6, 1225);
+  assert.ok(geo.additiveCount >= 11000, `Expected dense additive cloud, got ${geo.additiveCount}`);
+  assert.ok(geo.ornamentCount >= 100, `Expected rich 3D ornaments, got ${geo.ornamentCount}`);
+  assert.equal(geo.additiveData.length, geo.additiveCount * PARTICLE_STRIDE);
+  assert.equal(geo.ornamentData.length, geo.ornamentCount * PARTICLE_STRIDE);
+
+  const seenKinds = new Set<number>();
+  let flareCount = 0;
+  let separatedCandleFlares = false;
+
+  for (let i = 0; i < geo.additiveCount; i++) {
+    const base = i * PARTICLE_STRIDE;
+    for (let k = 0; k < PARTICLE_STRIDE; k++) {
+      assert.ok(Number.isFinite(geo.additiveData[base + k]), `Non-finite attribute at ${base + k}`);
+    }
+    const kind = Math.round(geo.additiveData[base + 12]);
+    seenKinds.add(kind);
+    if (kind === SCULPTURE_KIND.FLARE) {
+      flareCount++;
+      // On Cake, the 2 flares sit on "1" (left) and "0" (right) rather than x=0
+      if (Math.abs(geo.additiveData[base + 3]) > 0.4) separatedCandleFlares = true;
+    }
+  }
+
+  assert.equal(flareCount, 2);
+  assert.equal(separatedCandleFlares, true);
+  assert.ok(seenKinds.has(SCULPTURE_KIND.FOLIAGE));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.GARLAND));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.PEARL));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.STAR));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.GROUND));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.SNOW));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.SPARK));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.DUST));
+  assert.ok(seenKinds.has(SCULPTURE_KIND.TRUNK));
+});
+
+test('3D perspective/lookAt projection places sculpture crown and floor cleanly inside viewport UV', () => {
+  const proj = buildPerspective(new Float32Array(16), (38 * Math.PI) / 180, 1440 / 900, 0.5, 90);
+  const view = buildLookAt(new Float32Array(16), [0, 0.35, 22.8], [0, -0.35, 0], [0, 1, 0]);
+  const vp = mulMat4(new Float32Array(16), proj, view);
+
+  const topUv = projectPointToUv(vp, SCULPTURE_METRICS.TREE_TOP);
+  const floorUv = projectPointToUv(vp, [0, SCULPTURE_METRICS.FLOOR_Y, 0]);
+  const candleLUv = projectPointToUv(vp, SCULPTURE_METRICS.CAKE_FLAME_LEFT);
+  const candleRUv = projectPointToUv(vp, SCULPTURE_METRICS.CAKE_FLAME_RIGHT);
+
+  assert.ok(topUv[1] > 0.78 && topUv[1] < 0.98, `Expected top UV in upper viewport, got ${topUv[1]}`);
+  assert.ok(floorUv[1] > 0.05 && floorUv[1] < 0.25, `Expected floor UV in lower viewport, got ${floorUv[1]}`);
+  assert.ok(candleLUv[0] < 0.5 && candleRUv[0] > 0.5, 'Twin cake candle flames must flank center X');
+});
+
