@@ -222,10 +222,17 @@ export function LeaderboardModal({
                           isHighlighted ? 'bg-sky-500/15' : ''
                         }`}
                       >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <span className="font-mono-num w-7 text-sm font-black text-slate-400">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="font-mono-num w-7 text-sm font-black text-slate-400 shrink-0">
                             #{rank}
                           </span>
+                          <PlayerAvatar
+                            name={entry.playerName}
+                            color={entry.avatarColor}
+                            avatarDataUrl={entry.avatarDataUrl}
+                            className="w-9 h-9"
+                            radiusClassName="rounded-xl"
+                          />
                           <div className="min-w-0">
                             <div className="text-sm font-bold text-white truncate">
                               {entry.playerName}

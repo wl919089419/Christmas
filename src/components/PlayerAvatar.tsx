@@ -5,6 +5,8 @@ interface PlayerAvatarProps {
   color: string;
   avatarDataUrl?: string | null;
   className?: string;
+  radiusClassName?: string;
+  borderClassName?: string;
 }
 
 /**
@@ -16,11 +18,13 @@ export function PlayerAvatar({
   color,
   avatarDataUrl,
   className = 'w-16 h-16',
+  radiusClassName = 'rounded-2xl',
+  borderClassName = 'border-2',
 }: PlayerAvatarProps) {
   if (avatarDataUrl) {
     return (
       <div
-        className={`${className} rounded-2xl overflow-hidden border-2 shrink-0 bg-[#071226]`}
+        className={`${className} ${radiusClassName} overflow-hidden ${borderClassName} shrink-0 bg-[#071226]`}
         style={{ borderColor: color }}
       >
         <img src={avatarDataUrl} alt={`${name}头像`} className="w-full h-full object-cover" />
@@ -37,7 +41,7 @@ export function PlayerAvatar({
   if (variant === 0) {
     return (
       <div
-        className={`${className} rounded-2xl overflow-hidden border-2 shrink-0 bg-[#071226]`}
+        className={`${className} ${radiusClassName} overflow-hidden ${borderClassName} shrink-0 bg-[#071226]`}
         style={{ borderColor: color }}
       >
         <img
@@ -52,7 +56,9 @@ export function PlayerAvatar({
 
   return (
     <div
-      className={`${className} rounded-2xl overflow-hidden border-2 shrink-0 bg-[#0A1833] flex items-center justify-center`}
+      role="img"
+      aria-label={`${name}头像`}
+      className={`${className} ${radiusClassName} overflow-hidden ${borderClassName} shrink-0 bg-[#0A1833] flex items-center justify-center`}
       style={{ borderColor: color }}
     >
       <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">

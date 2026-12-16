@@ -62,12 +62,18 @@ export function ParticleChristmasTree({ onWake }: ParticleChristmasTreeProps) {
   const onWakeRef = useRef(onWake);
   onWakeRef.current = onWake;
 
-  const [targetShape, setTargetShape] = useState<ScreensaverShape>('tree');
-  const targetShapeRef = useRef<ScreensaverShape>('tree');
+  const initialShape: ScreensaverShape =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('shape') === 'cake'
+      ? 'cake'
+      : 'tree';
+
+  const [targetShape, setTargetShape] = useState<ScreensaverShape>(initialShape);
+  const targetShapeRef = useRef<ScreensaverShape>(initialShape);
   const lastSwitchTsRef = useRef<number>(performance.now());
   const morphStartTsRef = useRef<number>(performance.now());
-  const morphFromRef = useRef<number>(0);
-  const morphValueRef = useRef<number>(0);
+  const morphFromRef = useRef<number>(initialShape === 'cake' ? 1 : 0);
+  const morphValueRef = useRef<number>(initialShape === 'cake' ? 1 : 0);
   const mountedAtRef = useRef<number>(performance.now());
   const wokenRef = useRef<boolean>(false);
 
@@ -634,35 +640,45 @@ export function ParticleChristmasTree({ onWake }: ParticleChristmasTreeProps) {
         }
       }
 
-      // 2. Subtle Translucent Holographic Core Silhouette for the 3 Cake Tiers
+      // 2. Soft Organic Volumetric Radial Aura & Delicate 3D Elliptical Rim Highlights for the 3 Cake Tiers
+      // (Pure radial falloff + curved 3D rings — zero flat rectangles or sharp straight edges!)
       const tierBodies = [
-        { yBot: -0.90, yTop: -0.40, r: 1.05, fill: 'rgba(251, 191, 36, 0.14)', rim: '#FDE047' },
-        { yBot: -0.38, yTop: 0.01, r: 0.77, fill: 'rgba(251, 113, 133, 0.16)', rim: '#FB7185' },
-        { yBot: 0.03, yTop: 0.26, r: 0.53, fill: 'rgba(56, 189, 248, 0.16)', rim: '#38BDF8' },
+        { yBot: -0.90, yTop: -0.40, r: 1.05, glowInner: 'rgba(251, 191, 36, 0.16)', glowMid: 'rgba(245, 158, 11, 0.06)', rim: '#FDE047' },
+        { yBot: -0.38, yTop: 0.01, r: 0.77, glowInner: 'rgba(251, 113, 133, 0.17)', glowMid: 'rgba(244, 63, 94, 0.06)', rim: '#FB7185' },
+        { yBot: 0.03, yTop: 0.26, r: 0.53, glowInner: 'rgba(56, 189, 248, 0.17)', glowMid: 'rgba(14, 165, 233, 0.06)', rim: '#38BDF8' },
       ];
       for (const tier of tierBodies) {
-        const leftBot = project3D(-tier.r, tier.yBot, 0);
-        const rightBot = project3D(tier.r, tier.yBot, 0);
-        const leftTop = project3D(-tier.r, tier.yTop, 0);
-        const rightTop = project3D(tier.r, tier.yTop, 0);
-        ctx.fillStyle = tier.fill;
-        ctx.globalAlpha = visibility;
-        ctx.beginPath();
-        ctx.moveTo(leftBot.sx, leftBot.sy);
-        ctx.lineTo(rightBot.sx, rightBot.sy);
-        ctx.lineTo(rightTop.sx, rightTop.sy);
-        ctx.lineTo(leftTop.sx, leftTop.sy);
-        ctx.closePath();
-        ctx.fill();
+        const yMid = (tier.yBot + tier.yTop) * 0.5;
+        const centerPt = project3D(0, yMid, 0);
+        const rightPt = project3D(tier.r, yMid, 0);
+        const topPt = project3D(0, tier.yTop, 0);
+        const botPt = project3D(0, tier.yBot, 0);
 
-        for (const ry of [tier.yBot, tier.yTop]) {
+        const rx = Math.max(24, Math.abs(rightPt.sx - centerPt.sx) * 1.12);
+        const ry = Math.max(18, Math.abs(botPt.sy - topPt.sy) * 0.85);
+
+        ctx.save();
+        ctx.translate(centerPt.sx, centerPt.sy);
+        ctx.scale(rx, ry);
+        const tierAura = ctx.createRadialGradient(0, 0, 0.06, 0, 0, 1);
+        tierAura.addColorStop(0, tier.glowInner);
+        tierAura.addColorStop(0.55, tier.glowMid);
+        tierAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.globalAlpha = visibility;
+        ctx.fillStyle = tierAura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        for (const ryPos of [tier.yBot, tier.yTop]) {
           ctx.strokeStyle = tier.rim;
-          ctx.lineWidth = ry === tier.yTop ? 2.4 : 1.6;
-          ctx.globalAlpha = (ry === tier.yTop ? 0.58 : 0.35) * visibility;
+          ctx.lineWidth = ryPos === tier.yTop ? 1.8 : 1.1;
+          ctx.globalAlpha = (ryPos === tier.yTop ? 0.36 : 0.18) * visibility;
           ctx.beginPath();
           for (let i = 0; i <= 56; i++) {
             const a = (i / 56) * Math.PI * 2;
-            const pt = project3D(Math.cos(a) * tier.r, ry, Math.sin(a) * tier.r);
+            const pt = project3D(Math.cos(a) * tier.r, ryPos, Math.sin(a) * tier.r);
             if (i === 0) ctx.moveTo(pt.sx, pt.sy);
             else ctx.lineTo(pt.sx, pt.sy);
           }
@@ -870,8 +886,9 @@ export function ParticleChristmasTree({ onWake }: ParticleChristmasTreeProps) {
     let rafId = 0;
     let lastDrawTs = 0;
     let waveState = createScreensaverWaveState();
-    morphFromRef.current = 0;
-    morphValueRef.current = 0;
+    const initialMorph = targetShapeRef.current === 'cake' ? 1 : 0;
+    morphFromRef.current = initialMorph;
+    morphValueRef.current = initialMorph;
     morphStartTsRef.current = mountedAt;
 
     const render = (now: number) => {

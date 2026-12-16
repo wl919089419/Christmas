@@ -1,5 +1,6 @@
 import { Crown, Flame, Trophy } from 'lucide-react';
 import type { GameId, LeaderboardEntry } from '../game/types';
+import { PlayerAvatar } from './PlayerAvatar';
 
 interface InGameLeaderboardProps {
   gameId: GameId;
@@ -123,6 +124,13 @@ export function InGameLeaderboard({
                   >
                     {idx === 0 ? <Crown className="w-3 h-3" /> : idx + 1}
                   </span>
+                  <PlayerAvatar
+                    name={entry.playerName}
+                    color={entry.avatarColor}
+                    avatarDataUrl={entry.avatarDataUrl}
+                    className="w-8 h-8"
+                    radiusClassName="rounded-lg"
+                  />
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-white truncate">{entry.playerName}</div>
                     <div className="text-[10px] text-slate-400 truncate">{entry.detailText}</div>

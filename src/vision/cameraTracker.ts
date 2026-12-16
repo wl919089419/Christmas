@@ -235,10 +235,24 @@ class CameraVisionTracker {
     return this.engineInitPromise;
   }
 
+  private enablingPromise: Promise<boolean> | null = null;
+
   public async enableCamera(): Promise<boolean> {
+    if (this.enablingPromise) {
+      return this.enablingPromise;
+    }
+
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      this.cameraReady = false;
+      this.cameraError = '当前为 HTTP 非安全访问，请改用 https:// 域名打开以启用摄像头';
+      this.mode = 'pointer';
+      this.notify();
+      return false;
+    }
+
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       this.cameraReady = false;
-      this.cameraError = '未检测到摄像头，已自动开启手势指针模拟';
+      this.cameraError = '当前浏览器不支持摄像头接口，请使用新版 Chrome / Edge 并通过 HTTPS 访问';
       this.mode = 'pointer';
       this.notify();
       return false;
@@ -247,50 +261,97 @@ class CameraVisionTracker {
     if (this.cameraReady && this.stream) {
       this.mode = 'camera';
       this.cameraError = null;
+      if (this.video && this.video.paused) {
+        void this.video.play().catch(() => {});
+      }
       this.notify();
       void this.initHandLandmarker();
       return true;
     }
 
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: 'user',
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          frameRate: { ideal: 30, max: 30 },
-        },
-        audio: false,
-      });
+    this.enablingPromise = (async () => {
+      try {
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: 'user',
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              frameRate: { ideal: 30 },
+            },
+            audio: false,
+          });
+        } catch (firstErr) {
+          const name = firstErr instanceof DOMException ? firstErr.name : '';
+          // Retry with minimal constraints for USB / TV webcams that reject facingMode or resolution hints
+          if (
+            name === 'OverconstrainedError' ||
+            name === 'ConstraintNotSatisfiedError' ||
+            name === 'NotFoundError' ||
+            name === 'AbortError'
+          ) {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false,
+            });
+          } else {
+            throw firstErr;
+          }
+        }
 
-      const video = document.createElement('video');
-      video.srcObject = stream;
-      video.muted = true;
-      video.playsInline = true;
-      video.autoplay = true;
-      await video.play();
+        const video = document.createElement('video');
+        video.srcObject = stream;
+        video.muted = true;
+        video.playsInline = true;
+        video.autoplay = true;
+        video.setAttribute('playsinline', 'true');
+        video.setAttribute('muted', 'true');
 
-      this.stream = stream;
-      this.video = video;
-      this.lastVideoTime = -1;
-      this.hasPrevFrame = false;
-      this.cameraReady = true;
-      this.cameraError = null;
-      this.mode = 'camera';
-      this.primaryFilter.reset(0.5, 0.5);
-      this.secondaryFilter.reset(0.5, 0.5);
-      this.notify();
+        try {
+          await video.play();
+        } catch {
+          // Some browsers defer autoplay until user interaction; stream is still active
+        }
 
-      // Load self-hosted MediaPipe HandLandmarker model immediately
-      void this.initHandLandmarker();
-      return true;
-    } catch {
-      this.cameraReady = false;
-      this.cameraError = '摄像头未授权或未接入，可使用手势模拟体验';
-      this.mode = 'pointer';
-      this.notify();
-      return false;
-    }
+        this.stream = stream;
+        this.video = video;
+        this.lastVideoTime = -1;
+        this.hasPrevFrame = false;
+        this.cameraReady = true;
+        this.cameraError = null;
+        this.mode = 'camera';
+        this.primaryFilter.reset(0.5, 0.5);
+        this.secondaryFilter.reset(0.5, 0.5);
+        this.notify();
+
+        // Load self-hosted MediaPipe HandLandmarker model immediately
+        void this.initHandLandmarker();
+        return true;
+      } catch (err) {
+        const name = err instanceof DOMException ? err.name : '';
+        let reason = '摄像头启用失败，请检查浏览器权限与设备连接';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          reason = '摄像头权限被拒绝，请在浏览器地址栏左侧允许此网站使用摄像头';
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          reason = '未检测到可用摄像头设备，请检查 USB 摄像头连接';
+        } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+          reason = '摄像头正被其他软件占用，请关闭占用摄像头的程序后重试';
+        } else if (name === 'SecurityError') {
+          reason = '安全策略阻止调用摄像头，请确认通过 https:// 顶层窗口访问';
+        }
+
+        this.cameraReady = false;
+        this.cameraError = reason;
+        this.mode = 'pointer';
+        this.notify();
+        return false;
+      } finally {
+        this.enablingPromise = null;
+      }
+    })();
+
+    return this.enablingPromise;
   }
 
   public setMode(mode: VisionMode): void {
